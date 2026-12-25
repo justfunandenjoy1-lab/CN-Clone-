@@ -22,6 +22,8 @@ jobs:
 
       - name: Locate Gradle Project Root and Configure Sherpa-ONNX AAR
         id: find_root
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           FOUND=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
           if [ -z "$FOUND" ]; then
@@ -33,17 +35,19 @@ jobs:
 
           mkdir -p "$PROJ_DIR/app/libs"
 
-          # Fetch exact AAR download URL from k2-fsa/sherpa-onnx v1.10.30 release
-          AAR_URL=$(curl -s "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/v1.10.30" \
-            | grep -oE '"browser_download_url":\s*"[^"]*sherpa-onnx[^"]*\.aar"' \
+          # Search recent official releases of k2-fsa/sherpa-onnx for the first valid .aar file
+          AAR_URL=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases?per_page=30" \
+            | grep -oE '"browser_download_url":\s*"[^"]*sherpa-onnx-[^"]*\.aar"' \
             | head -n 1 \
             | cut -d'"' -f4)
 
           if [ -z "$AAR_URL" ]; then
-            AAR_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.10.30/sherpa-onnx-1.10.30.aar"
+            echo "ERROR: Could not find any .aar asset in k2-fsa/sherpa-onnx releases!"
+            exit 1
           fi
 
-          echo "Downloading AAR from: $AAR_URL"
+          echo "Downloading verified AAR from: $AAR_URL"
           curl -L -f -o "$PROJ_DIR/app/libs/sherpa-onnx.aar" "$AAR_URL"
 
           sed -i 's|implementation("com.github.k2-fsa:sherpa-onnx:v1.10.30")|implementation(files("libs/sherpa-onnx.aar"))|g' "$PROJ_DIR/app/build.gradle.kts"
