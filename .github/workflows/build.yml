@@ -31,12 +31,21 @@ jobs:
           PROJ_DIR=$(dirname "$FOUND")
           echo "dir=$PROJ_DIR" >> $GITHUB_OUTPUT
 
-          # Download official Sherpa-ONNX Android AAR directly into app/libs
           mkdir -p "$PROJ_DIR/app/libs"
-          curl -L -f -o "$PROJ_DIR/app/libs/sherpa-onnx.aar" \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.10.30/sherpa-onnx-v1.10.30.aar"
 
-          # Point Gradle dependency to local libs/sherpa-onnx.aar
+          # Fetch exact AAR download URL from k2-fsa/sherpa-onnx v1.10.30 release
+          AAR_URL=$(curl -s "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/v1.10.30" \
+            | grep -oE '"browser_download_url":\s*"[^"]*sherpa-onnx[^"]*\.aar"' \
+            | head -n 1 \
+            | cut -d'"' -f4)
+
+          if [ -z "$AAR_URL" ]; then
+            AAR_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.10.30/sherpa-onnx-1.10.30.aar"
+          fi
+
+          echo "Downloading AAR from: $AAR_URL"
+          curl -L -f -o "$PROJ_DIR/app/libs/sherpa-onnx.aar" "$AAR_URL"
+
           sed -i 's|implementation("com.github.k2-fsa:sherpa-onnx:v1.10.30")|implementation(files("libs/sherpa-onnx.aar"))|g' "$PROJ_DIR/app/build.gradle.kts"
 
       - name: Set up JDK 17
